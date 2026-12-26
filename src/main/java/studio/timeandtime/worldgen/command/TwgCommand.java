@@ -26,10 +26,8 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
-import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
-import net.minecraft.world.level.levelgen.densityfunction.DensitySamplerSet;
-import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
-import net.minecraft.world.level.levelgen.densityfunction.op.FindTopSurfaceFunction;
+import net.minecraft.world.level.levelgen.NoiseRouter;
+import net.minecraft.world.level.levelgen.DensityFunction;
 import studio.timeandtime.worldgen.guard.DataPin;
 import studio.timeandtime.worldgen.pregen.PeakScanner;
 import studio.timeandtime.worldgen.pregen.PregenAdvisor;
@@ -513,48 +511,26 @@ public final class TwgCommand {
             }
         }
 
-        // engine-evaluated density functions (same RandomState as worldgen)
+        // Engine-evaluated density functions: one RandomState as worldgen has,
+        // and a FunctionContext per sample (26.2 has no sampler set).
         RandomState randomState = RandomState.create(
+            settings,
             server.registryAccess().lookupOrThrow(Registries.NOISE),
-            overworld.getSeed(), settings);
-        DensitySamplerSet samplers =
-            randomState.samplersWithContext(SamplerContext.EMPTY_UNCACHED);
+            overworld.getSeed());
+        // `randomState.router()` is the noise router with every noise bound to
+        // this seed - the same object NoiseChunk samples.
+        NoiseRouter router = randomState.router();
+        SampleCtx sample = new SampleCtx(x, 0, z);
 
-        DensityFunction preliminary = server.registryAccess()
-            .lookupOrThrow(Registries.DENSITY_FUNCTION)
-            .getOptional(Identifier.withDefaultNamespace(
-                "overworld/preliminary_surface_level")).orElse(null);
-        float prelimValue = Float.NaN;
-        if (preliminary != null) {
-            prelimValue = samplers.sampleValue(preliminary, x, 0, z);
-            lines.add("preliminary_surface (engine): " + prelimValue);
-            if (preliminary instanceof FindTopSurfaceFunction top) {
-                StringBuilder profile = new StringBuilder();
-                int center = Math.round(prelimValue);
-                for (int dy = 16; dy >= -16; dy -= 8) {
-                    int y = center + dy;
-                    float d = samplers.sampleValue(top.density(), x, y, z);
-                    profile.append("D(").append(y).append(")=")
-                        .append(String.format(java.util.Locale.ROOT, "%.5f", d))
-                        .append(' ');
-                }
-                lines.add("density profile: " + profile);
-                lines.add("find_top_surface: cell=" + top.cellHeight()
-                    + " lower=" + top.lowerBound()
-                    + " upper_sampled=" + samplers.sampleValue(top.upperBound(), x, 0, z));
-            }
-        } else {
-            lines.add("preliminary_surface: NOT FOUND in registry");
-        }
-        float chunkSurface = samplers.sampleValue(
-            settings.noiseRouter().chunkSurfaceLevel(), x, 0, z);
-        float depth64 = samplers.sampleValue(
-            settings.noiseRouter().depth(), x, 64, z);
-        float finalAtGround = samplers.sampleValue(
-            settings.noiseRouter().finalDensity(), x, ground - 1, z);
+        DensityFunction preliminary = router.preliminarySurfaceLevel();
+        float prelimValue = (float) preliminary.compute(sample);
+        lines.add("preliminary_surface (engine): " + prelimValue);
+        float depth64 = (float) router.depth().compute(sample.at(x, 64, z));
+        float finalAtGround =
+            (float) router.finalDensity().compute(sample.at(x, ground - 1, z));
         lines.add(String.format(java.util.Locale.ROOT,
-            "chunk_surface_level=%.3f depth@64=%.5f final_density@%d=%.5f",
-            chunkSurface, depth64, ground - 1, finalAtGround));
+            "depth@64=%.5f final_density@%d=%.5f",
+            depth64, ground - 1, finalAtGround));
         lines.add("above_preliminary_surface(ground-1=" + (ground - 1)
             + " > prelim): " + ((ground - 1) > prelimValue));
         lines.add("world_surface=" + worldSurface + " ground=" + ground
@@ -571,6 +547,41 @@ public final class TwgCommand {
             return Files.getFileStore(dir).getUnallocatedSpace();
         } catch (Exception e) {
             return 0L;
+        }
+    }
+
+    /** A `DensityFunction.FunctionContext` the probe moves around a column. */
+    private static final class SampleCtx implements DensityFunction.FunctionContext {
+        private int x;
+        private int y;
+        private int z;
+
+        SampleCtx(int x, int y, int z) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+
+        SampleCtx at(int x, int y, int z) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            return this;
+        }
+
+        @Override
+        public int blockX() {
+            return x;
+        }
+
+        @Override
+        public int blockY() {
+            return y;
+        }
+
+        @Override
+        public int blockZ() {
+            return z;
         }
     }
 }

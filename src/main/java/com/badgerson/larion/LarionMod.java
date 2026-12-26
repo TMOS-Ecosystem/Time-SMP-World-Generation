@@ -18,20 +18,20 @@ public class LarionMod implements ModInitializer {
   @Override
   public void onInitialize() {
     Registry.register(BuiltInRegistries.DENSITY_FUNCTION_TYPE,
-        Identifier.fromNamespaceAndPath(Constants.MOD_ID, "div"), Division.CODEC);
+        Identifier.fromNamespaceAndPath(Constants.MOD_ID, "div"), Division.CODEC.codec());
     Registry.register(BuiltInRegistries.DENSITY_FUNCTION_TYPE,
-        Identifier.fromNamespaceAndPath(Constants.MOD_ID, "sqrt"), Sqrt.CODEC);
+        Identifier.fromNamespaceAndPath(Constants.MOD_ID, "sqrt"), Sqrt.CODEC.codec());
     Registry.register(BuiltInRegistries.DENSITY_FUNCTION_TYPE,
-        Identifier.fromNamespaceAndPath(Constants.MOD_ID, "signum"), Signum.CODEC);
+        Identifier.fromNamespaceAndPath(Constants.MOD_ID, "signum"), Signum.CODEC.codec());
     Registry.register(BuiltInRegistries.DENSITY_FUNCTION_TYPE,
-        Identifier.fromNamespaceAndPath(Constants.MOD_ID, "sine"), Sine.CODEC);
+        Identifier.fromNamespaceAndPath(Constants.MOD_ID, "sine"), Sine.CODEC.codec());
     Registry.register(BuiltInRegistries.DENSITY_FUNCTION_TYPE,
-        Identifier.fromNamespaceAndPath(Constants.MOD_ID, "x"), XCoord.CODEC);
+        Identifier.fromNamespaceAndPath(Constants.MOD_ID, "x"), XCoord.CODEC.codec());
     Registry.register(BuiltInRegistries.DENSITY_FUNCTION_TYPE,
-        Identifier.fromNamespaceAndPath(Constants.MOD_ID, "z"), ZCoord.CODEC);
+        Identifier.fromNamespaceAndPath(Constants.MOD_ID, "z"), ZCoord.CODEC.codec());
     Registry.register(BuiltInRegistries.DENSITY_FUNCTION_TYPE,
-        Identifier.fromNamespaceAndPath(Constants.MOD_ID, "flat_domain_warp"), FlatDomainWarp.CODEC);
-    Registry.register(BuiltInRegistries.MATERIAL_CONDITION_TYPE,
+        Identifier.fromNamespaceAndPath(Constants.MOD_ID, "flat_domain_warp"), FlatDomainWarp.CODEC.codec());
+    Registry.register(BuiltInRegistries.MATERIAL_CONDITION,
         Identifier.fromNamespaceAndPath(Constants.MOD_ID, "somewhat_steep"),
         SomewhatSteepMaterialCondition.CODEC);
 

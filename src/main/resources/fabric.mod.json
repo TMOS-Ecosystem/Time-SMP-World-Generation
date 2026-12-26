@@ -12,6 +12,7 @@
 	},
 	"license": "GPL-3.0-or-later",
 	"environment": "*",
+	"accessWidener": "twg.accesswidener",
 	"entrypoints": {
 		"main": [
 			"studio.timeandtime.worldgen.TwgMod"

@@ -4,8 +4,9 @@
   "package": "com.badgerson.larion.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
-    "MaterialSystemMixin",
-    "SteepConditionMixin",
+    "MaterialRuleContextMixin",
+    "SteepSlopePredicateMixin",
+    "CaveWorldCarverMixin",
     "NoiseChunkGeneratorMixin"
   ],
   "client": [],

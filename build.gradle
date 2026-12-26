@@ -35,6 +35,11 @@ repositories {
 }
 
 loom {
+	// Larion's slope conditions reach into SurfaceRules.Context/DensityFunctions
+	// members that are not public; the same file upstream ships as
+	// larion.accesswidener, renamed for this jar.
+	accessWidenerPath.set(file("src/main/resources/twg.accesswidener"))
+
 	mods {
 		"twg" {
 			sourceSet sourceSets.main
