@@ -1,15 +1,21 @@
 name: build
 
+# One workflow, two Minecraft versions:
+#   main  -> 26.3  (gradle.properties on that branch) -> release tag `latest`
+#   26.2  -> 26.2  (gradle.properties on that branch) -> release tag `26.2`
 on:
   push:
-    branches: [main]
+    branches: [main, '26.2']
   pull_request:
-    branches: [main]
+    branches: [main, '26.2']
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      artifact: ${{ steps.mc.outputs.artifact }}
+      version: ${{ steps.mc.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -22,6 +28,16 @@ jobs:
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
+      # The branch's own gradle.properties decides the version, so the jar and
+      # the artifact name always say which Minecraft they were built for.
+      - name: Minecraft version
+        id: mc
+        run: |
+          V=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "artifact=twg-$V" >> "$GITHUB_OUTPUT"
+          echo "Building for Minecraft $V"
+
       # build runs the unit gates too: G2/G3 audit is in tools/migrate_larion_data.py,
       # G4 (contract) and G5 (data pin) live in src/test.
       - name: Build and test
@@ -30,7 +46,7 @@ jobs:
       - name: Upload jars
         uses: actions/upload-artifact@v4
         with:
-          name: twg
+          name: ${{ steps.mc.outputs.artifact }}
           path: build/libs/*.jar
           if-no-files-found: error
 
@@ -42,7 +58,7 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: publish-latest
+      group: publish-${{ github.ref_name }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
@@ -50,7 +66,7 @@ jobs:
       - name: Download built jars
         uses: actions/download-artifact@v4
         with:
-          name: twg
+          name: ${{ needs.build.outputs.artifact }}
           path: artifacts
 
       - name: Prepare release assets
@@ -64,12 +80,26 @@ jobs:
       - name: Publish to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
-          NOTES="Automated build of ${GITHUB_SHA::7} from ${GITHUB_REF_NAME} on $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          if gh release view latest >/dev/null 2>&1; then
-            gh release edit latest --title "Latest build" --notes "$NOTES" --latest
+          # main publishes the long-lived `latest`; the 26.2 branch keeps its
+          # own tag so the two Minecraft versions never overwrite each other.
+          if [ "$GITHUB_REF_NAME" = "main" ]; then
+            TAG=latest
+            TITLE="Latest build"
+            # Only main is the repository's "latest" release; the 26.2 build
+            # must not steal that flag from it.
+            LATEST=--latest
           else
-            gh release create latest --title "Latest build" --notes "$NOTES" --latest
+            TAG="$GITHUB_REF_NAME"
+            TITLE="Latest build (Minecraft $VERSION)"
+            LATEST=
           fi
-          gh release upload latest dist/twg.jar --clobber
-          echo "Published: $(gh release view latest --json url --jq .url)"
+          NOTES="Automated build of ${GITHUB_SHA::7} from $GITHUB_REF_NAME for Minecraft $VERSION on $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" $LATEST
+          else
+            gh release create "$TAG" --title "$TITLE" --notes "$NOTES" $LATEST
+          fi
+          gh release upload "$TAG" dist/twg.jar --clobber
+          echo "Published: $(gh release view "$TAG" --json url --jq .url)"
