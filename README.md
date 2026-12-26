@@ -31,6 +31,37 @@ gates that make sure an update can never silently change or cut the world.
 | golden | 16 fixed coordinates, control seed **2026**, epsilon 0 |
 | peak | highest `WORLD_SURFACE` heightmap recorded at pin time |
 
+## Lava sea at the bottom (y -128 ... -119)
+
+The floor of the world is not dry: **the bottom ten block layers are a lava
+sea**, `y = -128` through `y = -119`, with `y = -118` and above following the
+normal fluid rules.
+
+- `NoiseChunkGeneratorMixin` replaces vanilla's `NoiseBasedChunkGenerator.createFluidPicker`.
+  Vanilla hardcodes its bedrock-lava level at `-54`, which is ten blocks above
+  its `-64` floor; the mixin keeps that same *"ten blocks above the bottom"*
+  rule but reads the bottom from the dimension, so a world with `min_y = -128`
+  gets `-128 + 10 = -118`. On a vanilla-depth world it computes `-54`, exactly
+  what vanilla hardcodes (`docs/larion-modifications.md`, sections 3 and 4.3).
+- The aquifer answers every sample below `y = -118` with lava, whatever the
+  noise says. That is the point of the mixin: without it, a world that reaches
+  down to -128 would leave vanilla's `-54` line in place and drown every deep
+  cave in lava.
+- At `y >= -118` the picker falls back to the dimension's default fluid -
+  water at `sea_level = 63` - subject to the usual aquifer `barrier` and
+  `fluid_level_floodedness` noise, so deep caves above the lava line are dry
+  unless floodedness says otherwise.
+- Lava also reaches higher up on purpose: the cave carvers
+  (`larion:overworld/caves/lava_rivers*`, `lava_river_flood`) carve lava
+  rivers and pools through the cave system well above the floor.
+- History: Larion's own setting was `lava_level: above_bottom 8` (-120 in a
+  -128 world); the 26.3 codec dropped the field, so the mixin's `minY + 10`
+  (-118) is what ships now - two blocks above Larion's line.
+
+In short: **-128 ... -119 lava, -118 ... 62 dry or flooded per the aquifer,
+water from `sea_level` (63) up**, plus whatever lava the cave carvers put
+wherever they run.
+
 ## The four pins (decision D3)
 
 1. **Data pin** — `tools/gen_datapin.py` writes the sha256 manifest;

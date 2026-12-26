@@ -17,6 +17,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.NameAndId;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.state.BlockState;
@@ -73,10 +75,28 @@ public final class TwgCommand {
     private TwgCommand() {
     }
 
+    /**
+     * The singleplayer world's own player: {@code /twg} then works in
+     * singleplayer with cheats off, where the host has no ops entry of its
+     * own. A dedicated server never answers true here — its {@code
+     * isSingleplayerOwner} is false for everyone — so a real server still
+     * needs an owner op.
+     */
+    private static boolean isSingleplayerOwner(CommandSourceStack src) {
+        ServerPlayer player = src.getPlayer();
+        if (player == null) {
+            return false;
+        }
+        MinecraftServer server = src.getServer();
+        return server.isSingleplayer()
+            && server.isSingleplayerOwner(new NameAndId(player.getUUID(), player.getScoreboardName()));
+    }
+
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
             Commands.literal("twg")
-                .requires(Commands.hasPermission(Commands.LEVEL_OWNERS))
+                .requires(src -> Commands.hasPermission(Commands.LEVEL_OWNERS).test(src)
+                    || isSingleplayerOwner(src))
                 .then(Commands.literal("status").executes(TwgCommand::status))
                 .then(Commands.literal("verify").executes(TwgCommand::verify))
                 .then(Commands.literal("pin").executes(TwgCommand::pin))
