@@ -121,6 +121,16 @@ G8 order: `python3 tools/migrate_larion_data.py` (must report OK + no changes)
 → manual G5 spot check if data changed (flip a byte, expect the crash,
 revert).
 
+## Branch `26.2`
+
+A build for Minecraft **26.2** is developed on branch [`26.2`](../../tree/26.2).
+It does **not** compile yet: 26.3 restructured world generation (a new
+density-function sampling API, the `material`/steep-condition system), so 26.2
+support is a code port rather than a wider version range, and the world
+contract has to be re-pinned for 26.2 - the terrain will not be identical to
+26.3's. What exactly differs, and the work order, is in
+[`docs/mc-26.2.md`](docs/mc-26.2.md).
+
 ## Bumping Minecraft to the next version
 
 1. Bump `mcVersion` (and the Fabric API property) in `gradle.properties`;

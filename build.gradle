@@ -10,9 +10,14 @@ plugins {
 def mcVersion = (project.findProperty('minecraft_version') ?: '26.3').toString()
 def loaderVersion = (project.findProperty('loader_version') ?: '0.20.1').toString()
 
+// The Fabric API of the targeted Minecraft version: an explicit
+// -Pfabric_api_version wins, else fabric_api_<version> from gradle.properties
+// (fabric_api_26_2, fabric_api_26_3, ...), else the 26.3 default.
+def versionKey = 'fabric_api_' + mcVersion.replace('.', '_')
 def fabApiVersion = project.hasProperty('fabric_api_version')
 	? (String) project.findProperty('fabric_api_version')
-	: ((String) project.findProperty('fabric_api_26_3') ?: '0.165.2+26.3')
+	: ((String) project.findProperty(versionKey)
+		?: (String) project.findProperty('fabric_api_26_3') ?: '0.165.2+26.3')
 
 base {
 	archivesName = "twg"
