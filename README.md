@@ -62,6 +62,37 @@ In short: **-128 ... -119 lava, -118 ... 62 dry or flooded per the aquifer,
 water from `sea_level` (63) up**, plus whatever lava the cave carvers put
 wherever they run.
 
+### How Larion generates lava (upstream: [ViciousBadger/larion-world-generation](https://github.com/ViciousBadger/larion-world-generation))
+
+Three independent mechanisms, all carried over from Larion v4.3.x:
+
+1. **The aquifer's fluid picker** - `common/src/main/java/com/badgerson/larion/mixin/NoiseChunkGeneratorMixin.java`
+   injects `NoiseBasedChunkGenerator.createFluidPicker` and replaces vanilla's
+   hardcoded bedrock-lava line (`-54`) with `minY + 10`. Everything an aquifer
+   fills below that line is lava; above it the dimension's default fluid
+   (water at `sea_level`), subject to `barrier`/`fluid_level_floodedness`.
+   Larion's comment: *"allowing for deeper caves without them being flooded"*.
+2. **The cave carver's own lava line** - `configured_carver/cave.json`
+   (and `cave_extra_underground.json`) carry `"lava_level": {"above_bottom": 8}`,
+   so a tunnel carved below `bottom + 8` (-120 here) is filled with lava by the
+   carver itself. That is a *second, lower* line than the aquifer's -118;
+   26.3 dropped `lava_level` from the carver codec, so on this branch only the
+   aquifer line survives (two blocks higher than upstream - see
+   `docs/larion-modifications.md` 4.1).
+3. **Lava rivers under the surface** - `density_function/overworld/caves/`:
+   `lava_river_flood.json` is a `range_choice` on `minecraft:y` that switches
+   the whole river system **on only between y -128 and -64**; inside that band
+   `lava_rivers.json` (a `flat_cache`/`cache_2d` spline over `ridges_folded`
+   and the three noise fields `lava_rivers_a/b/c`) lays the river out along the
+   world's ridges, and `lava_river_noodle.json` + `lava_river_noodle_height.json`
+   give the tunnel its winding cross-section. `final_density.json` carves them
+   only where `sloped_cheese` is out of range (below the terrain shell), and
+   mechanisms 1 and 2 then fill the carved space with lava.
+
+So: **rivers are carved first (only in the bottom 64 blocks, along the ridges),
+the aquifer and the carver decide what the carved space is filled with**, and
+the -118/-120 pair is where the two fill rules disagree by two blocks.
+
 ## The four pins (decision D3)
 
 1. **Data pin** — `tools/gen_datapin.py` writes the sha256 manifest;
